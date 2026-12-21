@@ -20,12 +20,10 @@
 supp_table_keys <- c(
   # --- Cited from the main text, in order of first citation ------------------
   "study_survey",                     # published sc/snRNA-seq DE studies surveyed
+  "autosomal_vs_sexchr",              # autosomal vs sex-chromosome truth-gene properties
   "deg_loss_equalisation",            # DEG loss under depth / cell-count equalisation
   "de_package_agreement",             # full-cohort agreement between DE packages
-  "sex_label_validation",             # donors with discordant sex labels
-
-  # --- Not cited from the main text ------------------------------------------
-  "autosomal_vs_sexchr"               # autosomal vs sex-chromosome truth-gene properties
+  "sex_label_validation"              # donors with discordant sex labels
 )
 
 # Resolve a key to its 1-based supplementary-table number.

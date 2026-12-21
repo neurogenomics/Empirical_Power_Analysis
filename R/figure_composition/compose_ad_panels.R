@@ -7,7 +7,7 @@
 #               this bin; the small/medium/large bins are near-empty.
 #            B  Recall by ground-truth adjusted p-value quartile (as the sex
 #               figure fig:FigRecallPanels panel A)
-#            C  Recall across mean expression, tiny bin (as fig:FigRecallPanels
+#            C  Recall across gene counts, tiny bin (as fig:FigRecallPanels
 #               panel B)
 #          Same grid styling as compose_recall_panels.R: shared 0-1 magma scale,
 #          cyan borders at >= 80%, grey for unobserved design points, whole
@@ -106,7 +106,7 @@ build_grid <- function(df, metric, facet_col, facet_levs, title_str, ncol = 2) {
     geom_tile(aes(fill = .value), color = "white") +
     facet_wrap(~.facet, ncol = ncol) +
     scale_fill_viridis_c(option = "magma", limits = c(0, 1), na.value = "grey50",
-                         name = "Recall or\nprecision", guide = guide_colorbar(order = 1)) +
+                         name = "Recall or\nprecision", guide = guide_colorbar(order = 1), labels = pct_scale_labels) +
     new_scale_color() +
     geom_tile(aes(color = Threshold_Met), fill = NA, linewidth = 0.6,
               width = 0.85, height = 0.85) +
@@ -152,20 +152,16 @@ dq <- dq %>%
             .groups = "drop")
 bounds <- dq %>% group_by(PVal_Quartile) %>%
   summarise(PQ_Lo = mean(PQ_Lo, na.rm = TRUE), PQ_Hi = mean(PQ_Hi, na.rm = TRUE), .groups = "drop")
-q_lab <- setNames(mapply(function(nm, lo, hi) {
-  if (grepl("^Q1", nm))      sprintf("%s (padj ≤ %.1e)", nm, hi)
-  else if (grepl("^Q4", nm)) sprintf("%s (padj ≥ %.1e)", nm, lo)
-  else                       sprintf("%s (%.1e–%.1e)", nm, lo, hi)
-}, bounds$PVal_Quartile, bounds$PQ_Lo, bounds$PQ_Hi), bounds$PVal_Quartile)
+q_lab <- padj_quartile_labels(bounds$PVal_Quartile, bounds$PQ_Lo, bounds$PQ_Hi)
 dq$PVal_Quartile <- q_lab[dq$PVal_Quartile]
 pB <- build_grid(dq, "Mean_Recall", "PVal_Quartile", sort(unique(dq$PVal_Quartile)),
                  "Recall by adjusted p-value quartile")
 
-# ---- C: tiny-bin recall across mean expression -----------------------------
+# ---- C: tiny-bin recall across gene counts ---------------------------------
 df_fc <- cp_all$df_finecross_summary %>%
   filter(Gene_Category == "Total", LFC_Bin == TINY_BIN)
 pC <- build_grid(df_fc, "Mean_Recall", "BaseMean_Bin", BASEMEAN_ORDER,
-                 "Recall across expression, tiny effect sizes (|LFC| 0.2–1.0)")
+                 "Recall across gene counts, tiny effect sizes (|LFC| 0.2–1.0)")
 
 combined <- ((pA_rec | pA_prec) / pB / pC) +
   plot_layout(guides = "collect", heights = c(1, 2, 2)) +

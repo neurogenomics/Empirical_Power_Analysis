@@ -224,9 +224,14 @@ register_val("xgb_gain_basemean",   function() .xgb_realistic_gain("gt_basemean"
   }
   sum(d$n)
 }
-register_val("sexbias_n_total_astro", function() .sexbias_n("Astro"))
-register_val("sexbias_n_total_micro", function() .sexbias_n("Micro"))
-register_val("sexbias_n_total_oligo", function() .sexbias_n("Oligo"))
+# Totals come from the DE table itself (depkg_fc_n_deseq2_*, written by step 09
+# from the same sex_de_results.csv), NOT from summing the chromosome split. A
+# handful of called genes per cell type are absent from the BioMart cache, so
+# they are neither autosomal nor allosomal and cannot appear in the split; the
+# quoted total must still be every gene DESeq2 called (Chris, 2026-11-10).
+register_val("sexbias_n_total_astro", function() .paper_values_table("depkg_fc_n_deseq2_astro"))
+register_val("sexbias_n_total_micro", function() .paper_values_table("depkg_fc_n_deseq2_micro"))
+register_val("sexbias_n_total_oligo", function() .paper_values_table("depkg_fc_n_deseq2_oligo"))
 register_val("sexbias_n_auto_astro",  function() .sexbias_n("Astro", "Autosomal"))
 register_val("sexbias_n_auto_micro",  function() .sexbias_n("Micro", "Autosomal"))
 register_val("sexbias_n_auto_oligo",  function() .sexbias_n("Oligo", "Autosomal"))
@@ -234,9 +239,12 @@ register_val("sexbias_n_sex_astro",   function() .sexbias_n("Astro", "Sex_chr"))
 register_val("sexbias_n_sex_micro",   function() .sexbias_n("Micro", "Sex_chr"))
 register_val("sexbias_n_sex_oligo",   function() .sexbias_n("Oligo", "Sex_chr"))
 
-# Percentage autosomal, on a 0-100 scale (quote with digits = 0).
+# Percentage autosomal, on a 0-100 scale (quote with digits = 0). Denominator is
+# the quoted total above (every called gene), so the unannotated genes count
+# against the autosomal share rather than being silently dropped.
 .sexbias_pct_auto <- function(cell_type) {
-  100 * .sexbias_n(cell_type, "Autosomal") / .sexbias_n(cell_type)
+  key <- paste0("depkg_fc_n_deseq2_", tolower(cell_type))
+  100 * .sexbias_n(cell_type, "Autosomal") / .paper_values_table(key)
 }
 register_val("sexbias_pct_auto_astro", function() .sexbias_pct_auto("Astro"))
 register_val("sexbias_pct_auto_micro", function() .sexbias_pct_auto("Micro"))

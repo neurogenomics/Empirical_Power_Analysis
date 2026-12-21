@@ -1,0 +1,4 @@
+"Cell type","DESeq2 DEGs","edgeR DEGs","limma-voom DEGs","Called by any","Called by all three","All three / any (%)","Same direction in all three (%)"
+"Astro",269,382,224,422,181,42.9,97.4
+"Micro",167,246,96,264,86,32.6,95.5
+"Oligo",290,352,1104,1251,197,15.7,97.4

@@ -77,7 +77,7 @@ All paths are under `Datalink/Power_Curve_Fitting/`.
 | Figure 5 | `Models/xgboost/figure_xgb_composed.png` |
 | Portable model | `Exports/xgboost/{power_model_bundle.rds,predict_power.R,example_power_curve.csv,README.md}` |
 
-`model_selection.csv` is Supplementary Data 4. Load
+`model_selection.csv` is Supplementary Data 2. Load
 boosters from `booster.ubj` (or the bundle via `xgb.load.raw()`), not from
 `booster.qs`.
 

@@ -96,6 +96,7 @@ plot_ts_facet <- function(data, val_col, title_str, y_col_name = y_col,
   # gene count below threshold): metrics for a near-empty bin (e.g. High
   # expression within a small-LFC bin) are misleading, so blank the whole facet
   # to a uniform grey rather than showing spurious values.
+  empty_facets <- character(0)
   if ("Ref_GT_Count" %in% names(data)) {
     facet_gene_means <- tapply(data$Ref_GT_Count, data$Facet_Display_Label,
                                function(v) mean(v, na.rm = TRUE))
@@ -104,6 +105,15 @@ plot_ts_facet <- function(data, val_col, title_str, y_col_name = y_col,
     if (length(empty_facets) > 0) {
       data[[val_col]][as.character(data$Facet_Display_Label) %in% empty_facets] <- NA
     }
+  }
+
+  # A recall of 0/0 is undefined, not zero. Step 3 returns 0 when the ground
+  # truth set for a tile is empty, which would print as "0%" and read as a
+  # measured failure to recover anything. Blank those tiles so they join the
+  # undefined-tile layer below, alongside precision's 0/0 (already NA). No such
+  # tile exists in the current grids; this is a guard against a silent 0.
+  if (grepl("Recall", val_col) && "Ref_GT_Count" %in% names(data)) {
+    data[[val_col]][!is.na(data$Ref_GT_Count) & data$Ref_GT_Count == 0] <- NA
   }
 
   metric_label <- if (grepl("Recall", val_col)) "Recall" else "Precision"
@@ -126,7 +136,34 @@ plot_ts_facet <- function(data, val_col, title_str, y_col_name = y_col,
     ) +
     scale_fill_viridis_c(option = "magma", limits = c(0, 1), na.value = "grey50",
                          name = sub("^Mean_", "Mean ", val_col),
-                         guide = guide_colorbar(order = 1))
+                         guide = guide_colorbar(order = 1), labels = pct_scale_labels)
+
+  # Design points that were evaluated but whose metric is undefined (0/0:
+  # precision where the subsample called nothing, recall where the truth set is
+  # empty). Without their own fill these share the NA grey of the infeasible
+  # design space, so a single colour would carry two different meanings.
+  # Infeasible points never existed in the aggregated table (complete()
+  # introduces them), so Mean_Sub_Count is NA for them and present for every
+  # evaluated point: that is the discriminator.
+  if ("Mean_Sub_Count" %in% names(data)) {
+    undefined_tiles <- data[
+      is.na(data[[val_col]]) & !is.na(data$Mean_Sub_Count) &
+        !as.character(data$Facet_Display_Label) %in% empty_facets, , drop = FALSE]
+    if (nrow(undefined_tiles) > 0) {
+      undefined_label <- if (grepl("Recall", val_col)) {
+        "No genes in truth set"
+      } else {
+        "No genes called"
+      }
+      p <- p +
+        new_scale_fill() +
+        geom_tile(data = undefined_tiles, aes(fill = !!undefined_label),
+                  color = "white") +
+        scale_fill_manual(name = "Undefined",
+                          values = setNames("grey85", undefined_label),
+                          guide = guide_legend(order = 3))
+    }
+  }
 
   # 0.8 threshold overlay (cyan border on cells that reach 80%).
   data <- data %>%
@@ -138,10 +175,16 @@ plot_ts_facet <- function(data, val_col, title_str, y_col_name = y_col,
     ))
   any_threshold_met <- any(!is.na(data[[val_col]]) & data[[val_col]] >= 0.8)
 
+  # Only outline tiles that carry a defined value. Tiles with NA (infeasible
+  # design points, and points whose metric is undefined because nothing was
+  # called) would otherwise be drawn with the grey70 "< 80%" border, which
+  # labels them as below threshold when in fact they have no value at all.
+  threshold_tiles <- data[!is.na(data[[val_col]]), , drop = FALSE]
+
   p <- p +
     new_scale_color() +
-    geom_tile(data = data, aes(color = Threshold_Met), fill = NA, linewidth = 0.6,
-              width = 0.85, height = 0.85) +
+    geom_tile(data = threshold_tiles, aes(color = Threshold_Met), fill = NA,
+              linewidth = 0.6, width = 0.85, height = 0.85) +
     scale_color_manual(
       name = "Threshold",
       values = setNames(c("#00FFFF", "grey70"),
@@ -150,7 +193,7 @@ plot_ts_facet <- function(data, val_col, title_str, y_col_name = y_col,
       limits = c(paste0("\u2265 80% ", metric_label), paste0("< 80% ", metric_label)),
       drop = FALSE,
       guide = if (any_threshold_met) {
-        guide_legend(order = 2, override.aes = list(fill = c(NA, "grey85"),
+        guide_legend(order = 2, override.aes = list(fill = c(NA, NA),
                      color = c("#00FFFF", "grey70"), linewidth = 1.2))
       } else {
         "none"
@@ -223,9 +266,19 @@ for (cell_type in cell_types) {
       }
       fig_tag <- figure_tag_for_bin(fc_lfc)
 
+      # Title wording matches the main-text recall-panel composer ("Recall
+      # across gene counts, tiny effect sizes (|LFC| 0.2-1.0)"). The DE method
+      # is deliberately NOT in the title: these panels are only ever shown
+      # inside the per-method supplementary composites, which already label
+      # every panel with the method, and the raw method id ("deseq2",
+      # "all_methods") must never appear in a published figure.
+      bin_word  <- tolower(trimws(sub("\\s*\\(.*$", "", fc_lfc)))
+      bin_range <- sub("^.*\\((.*)\\)$", "\\1", fc_lfc)
+
       for (m in metrics_to_plot) {
-        title_str <- sprintf("%s across gene counts (%s): %s [%s]",
-                             m$desc, fc_lfc, prettify_label(cell_type), method)
+        title_str <- sprintf("%s across gene counts, %s effect sizes (|LFC| %s): %s",
+                             m$desc, bin_word, bin_range,
+                             prettify_label(cell_type))
         p <- plot_ts_facet(df_lfc, m$col, title_str)
 
         fname <- sprintf("%s_%s_%s.png", fig_tag, m$desc, DOWNSAMPLE_MODE)

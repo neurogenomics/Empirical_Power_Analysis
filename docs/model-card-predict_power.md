@@ -20,7 +20,7 @@ the model reported in the paper.
 - **Monotone constraints**: predicted power is non-decreasing in donors, cells,
   reads per cell, |LFC| and baseMean, and non-increasing in dispersion.
 - **Selected configuration**: the top-ranked of 108 configurations, i.e. the
-  first row of `Models/xgboost/model_selection.csv` (Supplementary Data 4),
+  first row of `Models/xgboost/model_selection.csv` (Supplementary Data 2),
   which records its hyperparameters, boosting rounds and grouped-CV log loss.
   The manuscript quotes these values from that file at knit time.
 - **Training code**: `R/power_curve_fitting/02_Fit_XGBoost.R` (search),

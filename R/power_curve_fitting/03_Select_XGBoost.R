@@ -13,7 +13,7 @@
 #
 # INPUT:  Fitting_Data/aggregated_fitting_data.qs                   (from 01e)
 #         Models/xgboost/search/config_*/{cv_metrics.csv,oof_predictions.qs,feature_spec.qs}
-# OUTPUT: Models/xgboost/model_selection.csv        all configs ranked (Supplementary Data 4)
+# OUTPUT: Models/xgboost/model_selection.csv        all configs ranked (Supplementary Data 2)
 #         Models/xgboost/model_selection_folds.csv  bin-balanced MAE per config x CV fold
 #         Models/xgboost/shap_selection.csv         the 5 SHAP models
 #         Models/xgboost/shap_models/<tag>/...      refit boosters + SHAP

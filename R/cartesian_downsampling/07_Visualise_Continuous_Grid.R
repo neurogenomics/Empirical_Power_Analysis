@@ -679,11 +679,11 @@ plot_continuous_heatmap <- function(interp_data, raw_data, val_col,
     p <- p +
       geom_contour(data = contour_data,
                    aes(x = Donors, y = !!sym(y_col), z = !!sym(val_col),
-                       colour = "0.8 threshold"),
+                       colour = "80% threshold"),
                    breaks = c(0.8),
                    linewidth = 1.0,
                    na.rm = TRUE) +
-      scale_colour_manual(name = NULL, values = c("0.8 threshold" = "#00FFFF"),
+      scale_colour_manual(name = NULL, values = c("80% threshold" = "#00FFFF"),
                           guide = guide_legend(override.aes = list(linewidth = 1.2)))
   } else {
     log_info("Skipping 0.8 contour for %s: no contourable surface", val_col)
@@ -692,7 +692,7 @@ plot_continuous_heatmap <- function(interp_data, raw_data, val_col,
   # Color scale — grey90 outside interpolation boundary
   if (fix_scale) {
     p <- p + scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                                   na.value = "grey90", name = fill_label)
+                                   na.value = "grey90", name = fill_label, labels = pct_scale_labels)
   } else {
     p <- p + scale_fill_viridis_c(option = "magma", na.value = "grey90", name = fill_label)
   }
@@ -784,7 +784,7 @@ plot_xist_continuous <- function(interp_data, raw_data, y_col_name = y_col, y_ax
     coord_cartesian(clip = "off") +  # Prevent edge clipping
     scale_y_continuous(labels = y_labels_fn) +
     scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                          na.value = "grey90", name = "Detection\nRate") +
+                          na.value = "grey90", name = "Detection\nRate", labels = pct_scale_labels) +
     labs(title = paste0("XIST Detection (", GENE_OF_INTEREST, ")"),
          x = "Number of Donors", y = y_axis_label) +
     theme_publication(base_size = 16) +
@@ -1013,7 +1013,7 @@ for (cell_type in cell_types) {
                       aes(x = Donors, y = !!sym(y_col), fill = !!sym(val_col))) +
           coord_cartesian(clip = "off") +
           scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                               na.value = "grey90", name = fill_label_ind) +
+                               na.value = "grey90", name = fill_label_ind, labels = pct_scale_labels) +
           labs(
             title = paste0(prettify_label(cell_type), ": ", m$desc),
             subtitle = format_lfc_label(bin_name, bin_info$Mean_GT),
@@ -1032,11 +1032,11 @@ for (cell_type in cell_types) {
           p_individual <- p_individual +
             geom_contour(data = contour_data,
                          aes(x = Donors, y = !!sym(y_col), z = !!sym(val_col),
-                             colour = "0.8 threshold"),
+                             colour = "80% threshold"),
                          breaks = c(0.8),
                          linewidth = 1.2,
                          na.rm = TRUE) +
-            scale_colour_manual(name = NULL, values = c("0.8 threshold" = "#00FFFF"),
+            scale_colour_manual(name = NULL, values = c("80% threshold" = "#00FFFF"),
                                 guide = guide_legend(override.aes = list(linewidth = 1.2)))
         } else {
           log_info("Skipping 0.8 contour for %s %s: no contourable surface",
@@ -1390,7 +1390,7 @@ if (LOG_MODE_ENABLED) {
           coord_cartesian(clip = "off") +
           scale_y_log10(labels = y_labels_fn) +
           scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                               na.value = "grey90", name = fill_label_log) +
+                               na.value = "grey90", name = fill_label_log, labels = pct_scale_labels) +
           labs(title = paste0(prettify_label(cell_type), ": ", m$desc),
                x = "Number of Donors",
                y = y_label) +
@@ -1412,11 +1412,11 @@ if (LOG_MODE_ENABLED) {
           p_log <- p_log +
             geom_contour(data = contour_data,
                          aes(x = Donors, y = !!sym(y_col), z = !!sym(val_col),
-                             colour = "0.8 threshold"),
+                             colour = "80% threshold"),
                          breaks = c(0.8),
                          linewidth = 1.0,
                          na.rm = TRUE) +
-            scale_colour_manual(name = NULL, values = c("0.8 threshold" = "#00FFFF"),
+            scale_colour_manual(name = NULL, values = c("80% threshold" = "#00FFFF"),
                                 guide = guide_legend(override.aes = list(linewidth = 1.2)))
         } else {
           log_info("Skipping semi-log 0.8 contour for %s: no contourable surface",
@@ -1591,7 +1591,7 @@ if (LOG_MODE_ENABLED) {
             coord_cartesian(clip = "off") +
             scale_y_log10(labels = y_labels_fn) +
             scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                                 na.value = "grey90", name = fill_label_slog) +
+                                 na.value = "grey90", name = fill_label_slog, labels = pct_scale_labels) +
             labs(
               title = paste0(prettify_label(cell_type), ": ", m$desc),
               subtitle = format_lfc_label(bin_name, bin_info$Mean_GT),
@@ -1610,11 +1610,11 @@ if (LOG_MODE_ENABLED) {
             p_log_individual <- p_log_individual +
               geom_contour(data = contour_data,
                            aes(x = Donors, y = !!sym(y_col), z = !!sym(val_col),
-                               colour = "0.8 threshold"),
+                               colour = "80% threshold"),
                            breaks = c(0.8),
                            linewidth = 1.2,
                            na.rm = TRUE) +
-              scale_colour_manual(name = NULL, values = c("0.8 threshold" = "#00FFFF"),
+              scale_colour_manual(name = NULL, values = c("80% threshold" = "#00FFFF"),
                                   guide = guide_legend(override.aes = list(linewidth = 1.2)))
           } else {
             log_info("Skipping semi-log 0.8 contour for %s %s: no contourable surface",

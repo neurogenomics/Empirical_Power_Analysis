@@ -14,9 +14,15 @@
 # Inputs:
 #   - Datalink/Power_Curve_Fitting/GT_DDS_Checkpoints/{CellType}/GT_DDS_Run_*.qs
 #     (produced by power_curve_fitting/00_Generate_GT_DDS_Checkpoints.R)
-#   - Datalink/Full_Ground_Truth/{CellType}/Roussos_DE_results.csv and
-#     Roussos_dds_checkpoint.qs (full-cohort DESeq2 object, raw counts)
-#     (produced by full_ground_truth/01_Run_DE_All_Datasets.R)
+#   - Datalink/AD_vs_Control/Full_Cohort_DE/sex_de_results.csv
+#     (produced by ad_contrast/01_Full_Cohort_DE.R with EPA_CONTRAST=sex)
+#     The DESeq2 rows of this file are the full-cohort sex DE set the paper
+#     quotes; its base_mean column is already the median raw pseudobulk count
+#     across donors. Supplementary Table 4 (DE package agreement) is built from
+#     the same file, so both must read it or they silently disagree: the older
+#     Full_Ground_Truth/Roussos_DE_results.csv uses DESeq2's default parametric
+#     dispersion fit whereas this one uses glmGamPoi like the rest of the
+#     pipeline, which moves padj and so the DEG set (Chris, 2026-11-10).
 #   - Datalink/Full_Ground_Truth/gene_audit_biomart_cache.csv
 #     (produced by full_ground_truth/04_Gene_Audit_Matrix.R)
 #
@@ -45,7 +51,7 @@ message("\n### STEP 06: AUTOSOMAL vs SEX-CHROMOSOME TRUTH GENE PROPERTIES ###\n"
 # ==============================================================================
 
 gt_dds_base    <- project_path("Datalink", "Power_Curve_Fitting", "GT_DDS_Checkpoints")
-de_results_dir <- project_path("Datalink", "Full_Ground_Truth")
+fc_de_path     <- project_path("Datalink", "AD_vs_Control", "Full_Cohort_DE", "sex_de_results.csv")
 biomart_cache  <- project_path("Datalink", "Full_Ground_Truth", "gene_audit_biomart_cache.csv")
 out_path       <- project_path("Datalink", "_scratch_autosomal_vs_sexchr_summary.csv")
 
@@ -109,6 +115,19 @@ cache$chr_group <- classify_chr(cache$chromosome_name)
 chr_lookup <- setNames(cache$chr_group, cache$ensembl_gene_id)
 
 # ==============================================================================
+# Load the full-cohort sex DE table (all cell types, all packages, one file)
+# ==============================================================================
+
+if (!file.exists(fc_de_path)) {
+  stop(sprintf("Full-cohort sex DE results not found: %s\n  Run the ad_de stage (ad_contrast/01_Full_Cohort_DE.R, EPA_CONTRAST=sex) first.",
+               fc_de_path))
+}
+
+message(sprintf("[%s] Loading full-cohort sex DE results...", format(Sys.time(), "%H:%M:%S")))
+fc_de_all <- read.csv(fc_de_path, stringsAsFactors = FALSE)
+fc_de_all <- fc_de_all[fc_de_all$de_method == "deseq2", , drop = FALSE]
+
+# ==============================================================================
 # Assemble gene-level table per cell type
 # ==============================================================================
 
@@ -117,27 +136,29 @@ all_rows <- list()
 for (ct in cell_types) {
   message(sprintf("\n=== %s ===", ct))
 
-  de_path <- file.path(de_results_dir, ct, "Roussos_DE_results.csv")
-  if (!file.exists(de_path)) {
-    message(sprintf("  [skip] missing DE results: %s", de_path))
+  de <- fc_de_all[fc_de_all$cell_type == ct, , drop = FALSE]
+  if (nrow(de) == 0L) {
+    message(sprintf("  [skip] no DESeq2 rows for %s in %s", ct, fc_de_path))
     next
   }
-  de <- read.csv(de_path, stringsAsFactors = FALSE)
-  # Column "gene" = ensembl id, baseMean, log2FoldChange, padj
+  # Rename to this script's historic column names so the rest is unchanged.
+  # base_mean is already the median raw pseudobulk count across full-cohort
+  # donors (the Methods definition and the power-model feature), so no counts
+  # checkpoint needs loading. Genes with a median of 0 are KEPT: if a package
+  # called a gene differentially expressed, it belongs in the truth set. The
+  # median-zero exclusion applies only to Figure 6, where LFCs are imputed
+  # across a grid and the power model is not defined for zero-count genes
+  # (Chris, 2026-11-10).
+  de <- data.frame(
+    gene           = de$gene_id,
+    baseMean       = de$base_mean,
+    log2FoldChange = de$log2FoldChange,
+    padj           = de$padj,
+    stringsAsFactors = FALSE
+  )
   de$chr_group <- unname(chr_lookup[de$gene])
   de$chr_group[is.na(de$chr_group)] <- "Unannotated"
   de$bin <- bin_lfc(de$log2FoldChange)
-
-  # Gene counts = median raw pseudobulk count across all full-cohort donors (the
-  # Methods definition and the power-model feature), replacing the DESeq2
-  # normalised mean. The column keeps the name baseMean so downstream readers
-  # are unchanged. Genes with a median of 0 are dropped by the baseMean > 0
-  # filter below (Chris, 2026-11-09).
-  fdds <- qs::qread(file.path(de_results_dir, ct, "Roussos_dds_checkpoint.qs"))
-  mr <- matrixStats::rowMedians(as.matrix(DESeq2::counts(fdds, normalized = FALSE)))
-  names(mr) <- rownames(fdds)
-  rm(fdds); gc()
-  de$baseMean <- unname(mr[de$gene])
 
   # Pool dispersions across all runs (median per gene for stability).
   disp_list <- list()
@@ -165,14 +186,16 @@ for (ct in cell_types) {
     dplyr::left_join(disp_df, by = "gene") %>%
     dplyr::filter(
       !is.na(padj), padj < 0.05,
-      !is.na(log2FoldChange), abs(log2FoldChange) >= 0.2,
+      !is.na(log2FoldChange), abs(log2FoldChange) > 0.2,
       !is.na(dispersion), dispersion > 0,
-      !is.na(baseMean), baseMean > 0,
+      !is.na(baseMean),
       chr_group %in% c("Autosomal", "Sex_chr")
     )
 
-  message(sprintf("  Truth genes (padj<0.05 & |LFC|>=0.2): %d (auto=%d, sex=%d)",
-                  nrow(gene_tab),
+  n_called <- sum(!is.na(de$padj) & de$padj < 0.05 &
+                    !is.na(de$log2FoldChange) & abs(de$log2FoldChange) > 0.2)
+  message(sprintf("  Truth genes (padj<0.05 & |LFC|>0.2): %d called, %d classified (auto=%d, sex=%d)",
+                  n_called, nrow(gene_tab),
                   sum(gene_tab$chr_group == "Autosomal"),
                   sum(gene_tab$chr_group == "Sex_chr")))
 

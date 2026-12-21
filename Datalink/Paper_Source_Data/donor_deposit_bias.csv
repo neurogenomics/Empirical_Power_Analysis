@@ -1,0 +1,5 @@
+key,value,unit,definition
+deposit_rate_pct,4.45,percent,"Percentage of the 2202 studies in the curated literature database that appear as a CZ CELLxGENE Discover collection, matched on either the journal DOI or the preprint DOI"
+deposit_median_donors_in,13.0,donors,Median donors among the 74 curated studies that both report a donor count and are deposited in CELLxGENE
+deposit_median_donors_out,8,donors,Median donors among the 639 curated studies that report a donor count and are not deposited in CELLxGENE
+deposit_donor_ratio,1.625,ratio,deposit_median_donors_in divided by deposit_median_donors_out: how many times larger a deposited study is than one that is not deposited

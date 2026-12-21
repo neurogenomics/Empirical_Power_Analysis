@@ -1,0 +1,10 @@
+source,stratum,source_label,stratum_label,n_studies,median,q1,q3,pct_lt10,pct_lt20,pct_lt50
+hand_survey,brain,"This survey, panel (a)",human brain,30,50.5,27.5,91.8,6.7,13.3,50.0
+cellxgene,brain,CZ CELLxGENE Discover,human brain,70,18.0,8.0,54.0,28.6,55.7,72.9
+cellxgene,all,CZ CELLxGENE Discover,all human,324,16.0,7.0,41.2,32.7,56.8,77.2
+cellxgene,nucleus,CZ CELLxGENE Discover,single-nucleus,110,16.0,8.0,40.0,29.1,58.2,77.3
+cellxgene,case_control,CZ CELLxGENE Discover,case-control,123,28,13.5,89.0,16.3,35.0,65.0
+hca,all,Human Cell Atlas Data Portal,human projects,510,10.0,5.0,20.0,49.4,74.3,93.7
+svensson,all,Curated literature database,human,713,9,4.0,20.0,51.6,74.8,90.7
+nakatsuka,total,Published meta-analysis,total donors,42,22.5,13.5,48.0,7.1,45.2,76.2
+nakatsuka,smaller_arm,Published meta-analysis,smaller group,42,8.0,6.0,14.8,64.3,81.0,88.1

@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # Stage tables: source tables that combine the full-cohort DE with the grid.
 #   figure_data_generation 6   autosomal vs sex-chromosome truth genes (Supplementary
-#                              Table 2; truth-set sizes quoted in the Results)
+#                              Table 2; truth-set sizes quoted in the Results).
+#                              Reads the full-cohort sex DE table from ad_de so
+#                              it matches Supplementary Table 4.
 #   figure_data_generation 8   tidy recall/precision grid (numbers quoted in the Results)
 stage_main() {
   epa_init_ws
   epa_in fgt
+  epa_in ad_de
   epa_in pcf_aggregate gt_dds
   epa_in cartesian_cells
   epa_in cartesian_reads

@@ -305,7 +305,57 @@ theme_publication <- function(base_size = 16, ...) {
     )
 }
 
+#' Format an adjusted p-value for display in a figure label
+#'
+#' Decimal notation down to 1e-4 (0.0024 reads better than 2.4e-03 on a facet
+#' strip); scientific below that, where decimals become unreadable.
+#'
+#' @param x Numeric vector of adjusted p-values
+#' @return Character vector
+fmt_padj_value <- function(x) {
+  vapply(x, function(v) {
+    if (is.na(v)) return(NA_character_)
+    if (v >= 1e-4) formatC(signif(v, 2), format = "fg", flag = "#", drop0trailing = TRUE)
+    else formatC(signif(v, 2), format = "e", digits = 1)
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Readable facet labels for ground-truth adjusted p-value quartiles
+#'
+#' Turns the internal level names ("Q1 (most sig)") plus the mean inner quartile
+#' bounds into a single-bracket, fully spelled-out label. Every label starts
+#' "Qn (" so an alphabetical sort still orders Q1 through Q4.
+#'
+#' @param quartile Character vector of internal quartile level names
+#' @param lo,hi Numeric vectors of mean lower/upper padj bounds per quartile
+#' @return Character vector of labels, named by the internal level name
+#' @examples
+#' padj_quartile_labels("Q1 (most sig)", 0, 0.0019)
+#' # "Q1 (adjusted p ≤ 0.0019, most significant)"
+padj_quartile_labels <- function(quartile, lo, hi) {
+  qn <- sub("^(Q[0-9]+).*$", "\\1", quartile)
+  out <- mapply(function(q, nm, l, h) {
+    if (grepl("^Q1", nm)) {
+      sprintf("%s (adjusted p ≤ %s, most significant)", q, fmt_padj_value(h))
+    } else if (grepl("^Q4", nm)) {
+      sprintf("%s (adjusted p ≥ %s, least significant)", q, fmt_padj_value(l))
+    } else {
+      sprintf("%s (adjusted p %s–%s)", q, fmt_padj_value(l), fmt_padj_value(h))
+    }
+  }, qn, quartile, lo, hi, USE.NAMES = FALSE)
+  setNames(out, quartile)
+}
+
+#' Percentage tick labels for the shared 0-1 recall / precision colour bar
+#'
+#' The number printed inside each tile is round(value * 100), so the colour bar
+#' is labelled on the same 0-100 percentage scale rather than 0.00-1.00.
+#'
+#' @param x Numeric vector of break positions on the 0-1 scale
+#' @return Character vector
+pct_scale_labels <- function(x) ifelse(is.na(x), "", paste0(round(x * 100), "%"))
+
 # Message on source
 message("[prettify_labels.R] Loaded prettify_label(), prettify_labeller(), ",
         "prettify_factor(), prettify_metadata_values(), celltype_colours(), ",
-        "theme_publication()")
+        "theme_publication(), padj_quartile_labels(), pct_scale_labels()")

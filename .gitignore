@@ -45,6 +45,17 @@ Thumbs.db
 .stversions/
 .stfolder/
 
+# ----- Local working directories (repo root only, never published) ---------
+# Migration/backup trees from the 2026-10 CX3 rerun and the 2026-11 Datalink
+# cleanup. Hundreds of GB; they exist only on the analysis server. Anchored
+# with a leading / so they cannot shadow same-named paths inside Datalink/.
+/_datalink_trash_2026-11-06/
+/_rerun_staging_2026-10-26/
+/Datalink_pre_rerun_2026-10-26/
+# Stray duplicate of Datalink/AD_vs_Control/Composed_Figures/ left at the repo
+# root; the canonical copies live under Datalink/.
+/Composed_Figures/
+
 # =============================================================================
 # Large data & pipeline intermediates — NOT distributed
 # (regenerable; the repo ships only the paper-cited final artefacts in Datalink/)
@@ -167,6 +178,13 @@ R/cartesian_downsampling/_render_reads_allmethods.R
 # =============================================================================
 manuscript.rmd
 paper_final_draft.rmd
+# Shortened journal variant, parked unless an editor asks for a cut-down text.
+/nature_gen_draft.rmd
+/nature_gen_supplementary.rmd
+/_supp_fig_index_ng.R
+/_supp_table_index_ng.R
+# Printed PDFs of the manuscript (knit to HTML and print; never committed).
+/*.pdf
 
 # =============================================================================
 # PUBLIC-RELEASE CLEANUP (added at repo reset)
@@ -207,11 +225,48 @@ Datalink/**/.*_complete
 
 # =============================================================================
 # Supplementary Data package (journal / bioRxiv deliverables)
-# EXPLICITLY SHIP the Supplementary Data files cited in the manuscript (SD1, SD4).
-# The broad Datalink/**/*.csv rule above ignores SD4, so re-include it here.
+# EXPLICITLY SHIP the Supplementary Data files cited in the manuscript (SD1, SD2).
+# The broad Datalink/**/*.csv rule above ignores SD2, so re-include it here.
 # =============================================================================
 !Datalink/Supplementary_Data/Supplementary_Data_1_dataset_summary.xlsx
-!Datalink/Supplementary_Data/Supplementary_Data_4_xgboost_hyperparameters.csv
+!Datalink/Supplementary_Data/Supplementary_Data_2_xgboost_hyperparameters.csv
+
+# =============================================================================
+# Paper-critical source data and figures (re-included from the broad rules above)
+# These are READ BY THE MANUSCRIPT AT KNIT TIME or rendered into it. Without
+# them a clean clone cannot knit, and the Data Availability statement (which
+# points readers at this repository for source data) is not honoured.
+# =============================================================================
+# Every val("key") in both .rmd files reads this; the knit fails without it.
+!Datalink/Paper_Source_Data/paper_values.csv
+# Supplementary Table 4 (DE package agreement).
+!Datalink/Paper_Source_Data/de_package_agreement.csv
+# Supplementary Table, panel b (donors per published study) and the deposition
+# bias quoted in Methods; both are read at knit time via val().
+!Datalink/Paper_Source_Data/donor_counts.csv
+!Datalink/Paper_Source_Data/donor_deposit_bias.csv
+# Supplementary Table 3 (DEG loss under depth equalisation).
+!Datalink/Depth_Eq_DEG_Loss/deg_loss_table.csv
+# Supplementary Table 2 (autosomal vs sex-chromosome gene characteristics).
+!Datalink/_scratch_autosomal_vs_sexchr_summary.csv
+# Supplementary Figure 10 (AD vs control, oligodendrocyte panels).
+!Datalink/AD_vs_Control/Composed_Figures/figure_ad_panels_oligo_cells.png
+# Supplementary Figures 6 and 7 (by-package recall/precision grids, one montage
+# per cell type and sampling mode).
+!Datalink/Composed_Figures/Supplementary/supp_*_grid_bymethod_*.png
+# Supplementary Table 5 (sex-label validation).
+!Datalink/Sex_Validation/sex_exclusion_combined.csv
+# XGBoost model metrics read by val() at knit time, and the 108-configuration
+# ranking that Supplementary Data 2 is copied from.
+!Datalink/Power_Curve_Fitting/Models/xgboost/cv_metrics.csv
+!Datalink/Power_Curve_Fitting/Models/xgboost/feature_importance.csv
+!Datalink/Power_Curve_Fitting/Models/xgboost/model_selection.csv
+# Donors before filtering (feeds paper_values.csv).
+!Datalink/Paper_Source_Data/cohort_prefilter.csv
+# The released power model: predict_power() wrapper, fitted bundle, example.
+!Datalink/Power_Curve_Fitting/Exports/xgboost/README.md
+!Datalink/Power_Curve_Fitting/Exports/xgboost/example_power_curve.csv
+!Datalink/Power_Curve_Fitting/Exports/xgboost/power_model_bundle.rds
 
 
 # Helper scripts used to BUILD the Supplementary Data - kept for provenance,

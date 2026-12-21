@@ -36,34 +36,14 @@ supp_fig_keys <- c(
   "crossmethod_precision_cells",
   "crossmethod_precision_reads",
 
-  # --- Per-method downsampling grids: Astrocytes -----------------------------
-  "bymethod_astro_recall_surface",
-  "bymethod_astro_precision_surface",
-  "bymethod_astro_recall_tiny",
-  "bymethod_astro_precision_tiny",
-  "bymethod_astro_recall_small",
-  "bymethod_astro_precision_small",
-
-  # --- Per-method downsampling grids: Microglia ------------------------------
-  "bymethod_micro_recall_surface",
-  "bymethod_micro_precision_surface",
-  "bymethod_micro_recall_tiny",
-  "bymethod_micro_precision_tiny",
-  "bymethod_micro_recall_small",
-  "bymethod_micro_precision_small",
-
-  # --- Per-method downsampling grids: Oligodendrocytes -----------------------
-  "bymethod_oligo_recall_surface",
-  "bymethod_oligo_precision_surface",
-  "bymethod_oligo_recall_tiny",
-  "bymethod_oligo_precision_tiny",
-  "bymethod_oligo_recall_small",
-  "bymethod_oligo_precision_small",
-
-  # --- Core recall / precision surfaces (method-pooled) ----------------------
-  "recall_continuous_surfaces",       # continuous recall surfaces, cells+counts
-  "precision_heatmaps",               # precision heatmaps, cells+counts
-  "recall_discrete_heatmaps",         # discrete recall heatmaps, cells+counts
+  # --- Downsampling grids by DE package --------------------------------------
+  # One panel per cell type (a = Astro, b = Micro, c = Oligo); each image is a
+  # 2x2 of DESeq2 / edgeR / limma-voom / the three pooled, so these four figures
+  # also carry the method-pooled surfaces and grids that used to be separate.
+  "bymethod_recall_grid",             # surface + measured grid, cells + UMI
+  "bymethod_precision_grid",          # surface + measured grid, cells + UMI
+  "bymethod_recall_counts",           # vs gene counts, tiny + small, cells + UMI
+  "bymethod_precision_counts",        # vs gene counts, tiny + small, cells + UMI
 
   # --- AD versus control contrast (referenced) --------------------------------
   "ad_detection_trends"               # AD oligo panels: recall/precision, padj quartile, counts

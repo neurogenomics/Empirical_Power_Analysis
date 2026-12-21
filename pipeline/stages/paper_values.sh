@@ -16,6 +16,8 @@ stage_main() {
   epa_in crossscore
   epa_in ad_de
   epa_in ad_cartesian
+  epa_in donor_counts
+  epa_ref biomart/gene_audit_biomart_cache.csv Full_Ground_Truth/gene_audit_biomart_cache.csv
   epa_step "figure data step 9: paper values"
   epa_R R/figure_data_generation/run_pipeline.R 9
   epa_require Paper_Source_Data/paper_values.csv

@@ -21,10 +21,12 @@
 #   Power_Curve_Fitting/Fitting_Data/aggregated_fitting_data.qs        (pcf_aggregate)
 #   Gene_Classification/oligo_gene_group_power_summary.csv             (gene_class)
 #   AD_vs_Control/Full_Cohort_DE/sex_de_results.csv                    (ad_de)
+#   Full_Ground_Truth/gene_audit_biomart_cache.csv                     (reference bundle)
 #   Power_Curve_Fitting/Fitting_Data/aggregated_fitting_data_all.qs    (pcf_aggregate)
 #   Cartesian_Downsampling/Cross_Score/cross_score_matrix.csv          (crossscore)
 #   AD_vs_Control/Full_Cohort_DE/ad_vs_control_de_results.csv          (ad_de)
 #   Cartesian_Downsampling/<CT>/Roussos_ADvsCtrl/cells/all_methods/Plots/Aggregated_Summary_Data.qs (ad_cartesian)
+#   Paper_Source_Data/donor_counts.csv, donor_deposit_bias.csv             (donor_counts)
 # Also writes Paper_Source_Data/de_package_agreement.csv (Supplementary Table).
 #   R/depth_equalization/config.R (the downsampling factor actually used)
 # ==============================================================================
@@ -146,6 +148,26 @@ add("recall_tiny_max_d200_oligo", 100 * max(g_oligo("Tiny")$mean_recall[g_oligo(
     paste("Highest tiny-effect recall at 200 donors over all cells-per-donor levels;", GRID_DEF), src)
 add("recall_tiny_max_oligo", 100 * max(g_oligo("Tiny")$mean_recall), "percent",
     paste("Highest tiny-effect recall anywhere in the grid;", GRID_DEF), src)
+
+# Per-package equivalents of the two headline recall maxima. The method-pooled
+# values above are pooled on counts, so the package with the larger truth set
+# carries more weight (limma-voom in oligodendrocytes). Single-method values are
+# the plain unweighted mean over iterations and runs, matching the per-method
+# supplementary figures and the convention stated in Methods.
+grid_single <- rd(src) %>%
+  filter(method %in% c("deseq2", "edger"), mode == "cells", gene_category == "Total") %>%
+  mutate(bin = sub(" .*", "", lfc_bin))
+for (m in c("deseq2", "edger")) {
+  gm <- filter(grid_single, method == m)
+  add(paste0("recall_max_lfc_lt2_", m),
+      100 * max(gm$mean_recall[gm$bin %in% c("Tiny", "Small")], na.rm = TRUE), "percent",
+      paste0("Highest recall of any tiny or small-effect (|LFC| < 2) grid cell, any cell type; ", m,
+             " alone (unweighted mean over iterations and runs), cells mode, all truth genes"), src)
+  add(paste0("recall_tiny_max_oligo_", m),
+      100 * max(gm$mean_recall[gm$cell_type == "Oligo" & gm$bin == "Tiny"], na.rm = TRUE), "percent",
+      paste0("Highest tiny-effect recall anywhere in the grid; oligodendrocytes, ", m,
+             " alone (unweighted mean over iterations and runs), cells mode, all truth genes"), src)
+}
 
 lg <- filter(grid, bin == "Large", n_donors > 5)
 add("precision_large_min_d_gt5", 100 * min(lg$mean_precision, na.rm = TRUE), "percent",
@@ -365,6 +387,33 @@ add("depkg_fc_n_sign_flips_limma", sum(fl_d$dissent == "limma"), "genes",
 add("depkg_fc_max_min_abs_lfc_flips", max(fl_d$min_abs), "|LFC|",
     "Over all sign flips, the largest value of the smallest |LFC| any package estimates for that gene (full-cohort sex DE; < 0.2 means every flip involves a package estimating |LFC| below 0.2)", src)
 
+# Autosomal share of each package's full-cohort sex DEGs. Chromosomes come from
+# the pinned BioMart cache (the chr_class column of sex_de_results.csv leaves
+# about a third of genes "Unmapped", including Y genes, so it is not used).
+# Denominator is every gene the package called; genes with no BioMart
+# chromosome count as non-autosomal.
+src_chr <- "Full_Ground_Truth/gene_audit_biomart_cache.csv"
+chr_map <- rd(src_chr) %>% distinct(ensembl_gene_id, .keep_all = TRUE)
+chr_of <- setNames(chr_map$chromosome_name, chr_map$ensembl_gene_id)
+for (ct in names(cts)) {
+  shares <- sapply(names(PKG), function(m) {
+    g <- unique(fc_sig$gene_id[fc_sig$cell_type == ct & fc_sig$de_method == m])
+    100 * mean(unname(chr_of[g]) %in% as.character(1:22))
+  })
+  for (m in names(PKG)) {
+    add(sprintf("depkg_fc_pct_auto_%s_%s", m, cts[[ct]]), shares[[m]], "percent",
+        sprintf("Autosomal (chromosomes 1-22) %% of the full-cohort sex DEGs (padj < 0.05, |LFC| > 0.2) called by %s, %s", PKG[[m]], ct),
+        paste(src, src_chr, sep = "; "))
+  }
+  add(paste0("depkg_fc_pct_auto_mean_", cts[[ct]]), mean(shares), "percent",
+      sprintf("Unweighted mean over DESeq2, edgeR and limma-voom of the autosomal %% of each package's full-cohort sex DEGs, %s", ct),
+      paste(src, src_chr, sep = "; "))
+  add(paste0("depkg_fc_pct_auto_min_", cts[[ct]]), min(shares), "percent",
+      sprintf("Lowest over the three packages of the autosomal %% of full-cohort sex DEGs, %s", ct), paste(src, src_chr, sep = "; "))
+  add(paste0("depkg_fc_pct_auto_max_", cts[[ct]]), max(shares), "percent",
+      sprintf("Highest over the three packages of the autosomal %% of full-cohort sex DEGs, %s", ct), paste(src, src_chr, sep = "; "))
+}
+
 # 8b. Per run: truth sets of the ten ground-truth halves, per package.
 src <- "Power_Curve_Fitting/Fitting_Data/aggregated_fitting_data_all.qs"
 fa <- qs::qread(dl(src))
@@ -491,6 +540,43 @@ add("ad_gt_medlarge_mean_genes_max", max(med_large), "genes",
     "Largest mean number of AD ground-truth genes (averaged over the ten split-half runs, method-pooled) in the medium (|LFC| 2-3) or large (|LFC| > 3) bin, over cell types and design points", src)
 add("ad_recall_tiny_max_donors_highest_all", as.numeric(all(donor_trend)), "flag",
     "1 if, in every cell type, AD tiny-bin recall (method-pooled, all available cells per donor) is higher at the largest donor count than at every smaller donor count", src)
+
+# --- 10. Donors per published study (calibration against current practice) -----
+# Both source tables are written by the donor_counts stage from the fixed
+# snapshots in the reference bundle; see R/donor_counts/build_donor_counts.py for
+# the strata definitions. Only the figures quoted in the prose are bound here:
+# the full table is read directly by the supplementary table chunk.
+src <- "Paper_Source_Data/donor_counts.csv"
+dc <- rd(src)
+dc_get <- function(source, stratum, column) {
+  r <- dc[dc$source == source & dc$stratum == stratum, ]
+  if (nrow(r) != 1) stop("donor_counts: expected 1 row for ", source, "/", stratum, ", got ", nrow(r))
+  r[[column]]
+}
+add("donors_median_handsurvey", dc_get("hand_survey", "brain", "median"), "donors",
+    "Median donors over the 30 human brain studies of our own literature survey (Supplementary Table, panel a)", src)
+add("donors_median_cxg_brain", dc_get("cellxgene", "brain", "median"), "donors",
+    "Median donors over human brain collections deposited in CZ CELLxGENE Discover, counting distinct donor identifiers across each collection's primary datasets", src)
+add("donors_median_lit", dc_get("svensson", "all", "median"), "donors",
+    "Median donors over the human studies in a curated literature database of single-cell transcriptomics papers, whose counts come from the publication rather than from deposited data", src)
+add("donors_n_lit", dc_get("svensson", "all", "n_studies"), "count",
+    "Number of human studies in that curated literature database that report a donor count", src)
+add("donors_pct_lt10_lit", dc_get("svensson", "all", "pct_lt10"), "percent",
+    "Percentage of those curated human studies using fewer than ten donors", src)
+add("donors_median_smaller_arm", dc_get("nakatsuka", "smaller_arm", "median"), "donors",
+    "Median size of the SMALLER of the two groups (cases or controls) over the 42 case-control datasets tabulated by Nakatsuka et al. 2025; this is the quantity that bounds statistical power", src)
+
+src <- "Paper_Source_Data/donor_deposit_bias.csv"
+db <- rd(src)
+db_get <- function(key) {
+  v <- db$value[db$key == key]
+  if (length(v) != 1) stop("donor_deposit_bias: expected 1 row for ", key, ", got ", length(v))
+  v
+}
+add("donors_deposit_rate", db_get("deposit_rate_pct"), "percent",
+    "Percentage of the studies in the curated literature database that are deposited in CZ CELLxGENE Discover, matched on journal or preprint DOI", src)
+add("donors_deposit_ratio", db_get("deposit_donor_ratio"), "ratio",
+    "Median donors among deposited curated studies divided by the median among those not deposited: how much larger a study that deposits is", src)
 
 # --- write ----------------------------------------------------------------------
 out <- bind_rows(values)

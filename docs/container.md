@@ -6,8 +6,8 @@ reference bundle into it at run time. `pipeline/run.sh` runs the Apptainer
 (`.sif`) form of the image; Docker is only needed to build it.
 
 Current version: **`empirical-power-analysis:v1.0.0`**.
-Registry: `ghcr.io/neurogenomics/empirical_power_analysis` (not yet published;
-until it is, build from source as below).
+Registry: `ghcr.io/neurogenomics/empirical_power_analysis` (public).
+Current digest for `v1.0.0`: `sha256:4ea6acba970190873e795951555e3d9a4ca99061452b4e1bb65385447669dd59`.
 
 ## What is pinned
 
@@ -48,11 +48,20 @@ Pick one route. Each ends with a `.sif` and its `.sha256` next to it.
 
 ### A. Pull the published image (no Docker needed)
 
-Once the image is published, pull it **by digest**, never by tag:
+Quick path (one command, 3.0 GB):
+
+```bash
+apptainer pull empirical-power-analysis.sif \
+  oras://ghcr.io/neurogenomics/empirical_power_analysis:v1.0.0
+sha256sum empirical-power-analysis.sif
+# expected: 3fc8a0f8a8156b1d25a4c9b28407fb88de28b4545ad7cd12031ef54c180f3595
+```
+
+Pin-by-digest route (for reproducible release builds, no tag drift):
 
 ```bash
 ./docker/build-sif.sh \
-  --from-registry ghcr.io/neurogenomics/empirical_power_analysis@sha256:<digest> \
+  --from-registry ghcr.io/neurogenomics/empirical_power_analysis@sha256:4ea6acba970190873e795951555e3d9a4ca99061452b4e1bb65385447669dd59 \
   --out empirical-power-analysis.sif
 ```
 

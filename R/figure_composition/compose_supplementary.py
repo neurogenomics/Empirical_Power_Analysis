@@ -37,6 +37,11 @@ Log:     R/figure_composition/output_supplementary/build_log.txt
 
 Any figure whose source PNGs are not all present is SKIPPED with a warning
 (so a partial pipeline run still produces whatever is available).
+
+Each panel's own plot title is cropped off (see strip_title): the composite's
+super-title and per-panel caption bar already carry that information, so the
+titles would otherwise repeat identically in every panel. Source files on disk
+are untouched, so the standalone copies of these figures keep their titles.
 """
 
 from __future__ import annotations
@@ -72,7 +77,8 @@ CELL_LABEL = {
     "Micro": "Microglia",
     "Oligo": "Oligodendrocytes",
 }
-BIN_LABEL = {"T": "Tiny |LFC| 0.2-1.0", "S": "Small |LFC| 1.0-2.0"}
+BIN_LABEL = {"T": "tiny effect sizes (|LFC| 0.2-1.0)",
+             "S": "small effect sizes (|LFC| 1.0-2.0)"}
 
 METHODS_4 = ["deseq2", "edger", "limma", "all_methods"]
 CELLTYPES_3 = ["Astro", "Micro", "Oligo"]
@@ -132,9 +138,79 @@ def _text_size(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont) 
     return r - l, b - t
 
 
+def fit_font(draw: ImageDraw.ImageDraw, text: str, max_w: int,
+             start: int = 52, min_size: int = 28) -> ImageFont.ImageFont:
+    """Largest bold font at which `text` fits in `max_w`.
+
+    Super-titles name the cell type, metric, effect-size bin, split and
+    sampling mode in full, so their length varies a lot; a fixed size would
+    run off the canvas on the longest of them.
+    """
+    size = start
+    font = load_font(size, bold=True)
+    while size > min_size and _text_size(draw, text, font)[0] > max_w:
+        size -= 2
+        font = load_font(size, bold=True)
+    return font
+
+
+TITLE_SCAN_FRAC = 0.30    # only the top of the image can hold the title
+WHITE_CUTOFF = 250        # pixel values at or above this count as blank page
+
+
+def _row_blocks(img: Image.Image, scan_h: int) -> list[tuple[int, int]]:
+    """Runs of consecutive rows containing ink, within the top `scan_h` rows."""
+    w = img.width
+    data = img.convert("L").crop((0, 0, w, scan_h)).tobytes()
+    runs: list[tuple[int, int]] = []
+    start: int | None = None
+    for y in range(scan_h):
+        has_ink = min(data[y * w:(y + 1) * w]) < WHITE_CUTOFF
+        if has_ink and start is None:
+            start = y
+        elif not has_ink and start is not None:
+            runs.append((start, y - 1))
+            start = None
+    if start is not None:
+        runs.append((start, scan_h - 1))
+    return runs
+
+
+def strip_title(img: Image.Image, label: str) -> Image.Image:
+    """Remove the source figure's own title, which the composite already states.
+
+    Every source PNG carries a plot title naming the metric, effect-size bin and
+    cell type. Inside a composite that is all in the super-title already, and the
+    panel's DE package is in its caption bar, so the four panel titles are four
+    identical copies of text that is on screen twice over. Standalone copies of
+    these figures keep their titles; only the composite drops them.
+
+    The band is measured rather than hardcoded: the title is the first run of
+    inked rows below the top margin and the plot content is the next one, so
+    cropping the distance between their starts removes the title and its gap
+    while preserving the original top margin. If the geometry is not what we
+    expect (restyled theme, title wrapped onto two lines) the image is returned
+    untouched with a warning, because a wrong crop would silently eat the facet
+    labels or an axis.
+    """
+    scan_h = max(1, int(img.height * TITLE_SCAN_FRAC))
+    runs = _row_blocks(img, scan_h)
+    if len(runs) < 2:
+        print(f"[warn] {label}: no title band found; title left in place", file=sys.stderr)
+        return img
+    (t0, t1), (p0, _) = runs[0], runs[1]
+    crop_top = p0 - t0
+    title_h = t1 - t0 + 1
+    if t0 > img.height * 0.05 or title_h > img.height * 0.08 or crop_top > img.height * 0.12:
+        print(f"[warn] {label}: unexpected title geometry (title rows {t0}-{t1}, "
+              f"content from row {p0}); title left in place", file=sys.stderr)
+        return img
+    return img.crop((0, crop_top, img.width, img.height))
+
+
 def make_panel(src: Path, caption: str) -> Image.Image:
     """A single panel: source image scaled to PANEL_W with a caption bar on top."""
-    img = fit_to_width(load_rgb(src), PANEL_W)
+    img = fit_to_width(strip_title(load_rgb(src), src.name), PANEL_W)
     panel = Image.new("RGB", (PANEL_W, CAPTION_H + img.height), BG)
     draw = ImageDraw.Draw(panel)
     draw.rectangle((0, 0, PANEL_W, CAPTION_H), fill=CAPTION_BG)
@@ -158,9 +234,10 @@ def grid_compose(panels: list[Image.Image], ncol: int, super_title: str) -> Imag
     canvas = Image.new("RGB", (total_w, total_h), BG)
     draw = ImageDraw.Draw(canvas)
 
-    # Super-title, centred.
-    tw, th = _text_size(draw, super_title, SUPER_FONT)
-    draw.text(((total_w - tw) // 2, (SUPER_H - th) // 2), super_title, fill=FG, font=SUPER_FONT)
+    # Super-title, centred, shrunk to fit the canvas width.
+    title_font = fit_font(draw, super_title, inner_w)
+    tw, th = _text_size(draw, super_title, title_font)
+    draw.text(((total_w - tw) // 2, (SUPER_H - th) // 2), super_title, fill=FG, font=title_font)
 
     y = SUPER_H + PAD
     for r, row in enumerate(rows):
@@ -184,6 +261,17 @@ def grid_compose(panels: list[Image.Image], ncol: int, super_title: str) -> Imag
 def surface_path(dl: Path, cell: str, method: str, metric: str, mode: str) -> Path:
     return (dl / "Cartesian_Downsampling" / cell / "Roussos" / mode / method /
             "Continuous_Viz_Log" / f"Mean_{metric}_Total_Continuous_SemiLog.png")
+
+
+def grid_path(dl: Path, cell: str, method: str, metric: str, mode: str) -> Path:
+    """Measured donor x cells|counts grid, faceted by effect-size bin (script 04).
+
+    This is the un-interpolated companion to surface_path(): the same design
+    space, but showing the values actually observed at each grid point rather
+    than a smooth surface fitted through them.
+    """
+    return (dl / "Cartesian_Downsampling" / cell / "Roussos" / mode / method /
+            "Plots" / f"Mean_{metric}_Total.png")
 
 
 def figts_path(dl: Path, cell: str, method: str, metric: str, mode: str, bin_tag: str) -> Path:
@@ -216,17 +304,27 @@ class SuppFig:
     def source_for(self, cell: str, method: str, mode: str) -> Path:
         if self.kind == "surface":
             return surface_path(DATALINK, cell, method, self.metric, mode)
+        if self.kind == "grid":
+            return grid_path(DATALINK, cell, method, self.metric, mode)
         return figts_path(DATALINK, cell, method, self.metric, mode, self.bin_tag)
 
     def super_title(self, mode: str) -> str:
-        axis = "donors x reads" if mode == "reads" else "donors x cells"
+        # Spelled out for publication: no "x" for a crossed grid, no bare "DE".
+        sampling = "UMI-budget sampling" if mode == "reads" else "cells-based sampling"
+        y_axis = "counts per donor" if mode == "reads" else "cells per donor"
         if self.kind == "surface":
-            what = f"{self.metric} across the {axis} grid (semi-log surface)"
+            what = (f"{self.metric} across the donor and {y_axis} grid "
+                    f"(interpolated, log y-axis)")
+        elif self.kind == "grid":
+            what = (f"{self.metric} across the donor and {y_axis} grid "
+                    f"(measured, by effect size)")
         else:
-            what = f"{self.metric} across gene counts, {BIN_LABEL[self.bin_tag]} ({axis})"
+            what = f"{self.metric} across gene counts, {BIN_LABEL[self.bin_tag]}"
         if self.grid_by == "method":
-            return f"{CELL_LABEL[self.fixed_cell]}: {what}, by DE method"
-        return f"{METHOD_LABEL[self.fixed_method]}: {what}, by cell type"
+            return (f"{CELL_LABEL[self.fixed_cell]}: {what}, by differential "
+                    f"expression package ({sampling})")
+        return (f"{METHOD_LABEL[self.fixed_method]}: {what}, by cell type "
+                f"({sampling})")
 
 
 def _bymethod_figs() -> list[SuppFig]:
@@ -242,6 +340,8 @@ def _bymethod_figs() -> list[SuppFig]:
         figs += [
             SuppFig(f"supp_{c}_recall_surface_bymethod", "method", "Recall", "surface", fixed_cell=cell, requested=True),
             SuppFig(f"supp_{c}_precision_surface_bymethod", "method", "Precision", "surface", fixed_cell=cell, requested=True),
+            SuppFig(f"supp_{c}_recall_grid_bymethod", "method", "Recall", "grid", fixed_cell=cell, requested=True),
+            SuppFig(f"supp_{c}_precision_grid_bymethod", "method", "Precision", "grid", fixed_cell=cell, requested=True),
             SuppFig(f"supp_{c}_recall_tiny_bymethod", "method", "Recall", "figTS", bin_tag="T", fixed_cell=cell, requested=True),
             SuppFig(f"supp_{c}_precision_tiny_bymethod", "method", "Precision", "figTS", bin_tag="T", fixed_cell=cell, requested=True),
             SuppFig(f"supp_{c}_recall_small_bymethod", "method", "Recall", "figTS", bin_tag="S", fixed_cell=cell),

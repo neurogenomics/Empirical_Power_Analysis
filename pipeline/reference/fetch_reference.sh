@@ -13,6 +13,12 @@
 #       (frozen biomaRt query results the paper was built with; vendored in
 #        this repository under static/ because a live query would return a
 #        newer Ensembl release)
+#   donor_counts/*                         donors-per-study snapshots, retrieved
+#       2026-11-18 from CZ CELLxGENE Discover, the Human Cell Atlas Data Portal
+#       and the Svensson/Pachter curated database, plus one published
+#       supplementary table (also vendored in static/, gzipped; each file is
+#       byte-for-byte what the source returned, so a reader can confirm that
+#       nothing was filtered out before counting)
 #   nature.csl                             citation style (CC BY-SA 3.0, CSL project)
 #   hgnc_complete_set_2026-09-04.txt       HGNC complete set, monthly archive
 #   PTHR19.0_human                         PANTHER 19.0 sequence classification
@@ -26,10 +32,11 @@
 set -euo pipefail
 HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${1:?usage: fetch_reference.sh DEST_DIR}"
-mkdir -p "$DEST/biomart"
+mkdir -p "$DEST/biomart" "$DEST/donor_counts"
 
 cp "$HERE/static/biomart/gene_audit_biomart_cache.csv" "$DEST/biomart/"
 cp "$HERE/static/biomart/gene_biotype_cache.csv"       "$DEST/biomart/"
+cp "$HERE/static/donor_counts/."                       "$DEST/donor_counts/" -r
 cp "$HERE/static/nature.csl"                           "$DEST/"
 
 fetch() {  # url file

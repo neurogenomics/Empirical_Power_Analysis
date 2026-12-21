@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Submitted manuscript (2026-12)
+- Author list updated to 14 authors (adds Maria Weinert, Gabriel Hoffman and
+  Panos Roussos); `README.md` and `CITATION.cff` updated to match.
+- New Results sections *DE Package Differences* and *Alzheimer's Disease
+  Effects Follow the Same Pattern*, and new Methods section *Measured Donor
+  Counts* (stage `donor_counts`, `R/donor_counts/build_donor_counts.py`,
+  snapshots in `pipeline/reference/static/donor_counts/`).
+- Supplement restructured to 10 figures (by-package results panelled by cell
+  type), 5 tables (`_supp_table_index.R`) and Supplementary Data 1 and 2.
+- Grids and interpolated surfaces labelled in percent; undefined design points
+  (no genes called) drawn in light grey, separate from untested ones.
+- The released power model now lives in
+  `Datalink/Power_Curve_Fitting/Exports/xgboost/` (the `realistic/`
+  subdirectory is gone; there is one model).
+- `.gitignore` re-includes every file the manuscript reads at knit time, so a
+  clean clone can knit both documents.
+
 ### Added
 - AD vs control sex balancing. The AD group is about 65% female and controls
   about 50:50, so with `EPA_CONTRAST=ad_vs_control` the ground-truth split is

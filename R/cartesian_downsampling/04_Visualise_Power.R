@@ -96,6 +96,7 @@ plot_metric_heatmap <- function(data, val_col, title_str,
   # gene count below threshold): metrics for a near-empty bin (e.g. High
   # expression within a small-LFC bin) are misleading, so blank the whole facet
   # to a uniform grey rather than showing spurious values.
+  empty_facets <- character(0)
   if ("Ref_GT_Count" %in% names(data)) {
     facet_gene_means <- tapply(data$Ref_GT_Count, data$Facet_Display_Label,
                                function(v) mean(v, na.rm = TRUE))
@@ -104,6 +105,15 @@ plot_metric_heatmap <- function(data, val_col, title_str,
     if (length(empty_facets) > 0) {
       data[[val_col]][as.character(data$Facet_Display_Label) %in% empty_facets] <- NA
     }
+  }
+
+  # A recall of 0/0 is undefined, not zero. Step 3 returns 0 when the ground
+  # truth set for a tile is empty, which would print as "0%" and read as a
+  # measured failure to recover anything. Blank those tiles so they join the
+  # undefined-tile layer below, alongside precision's 0/0 (already NA). No such
+  # tile exists in the current grids; this is a guard against a silent 0.
+  if (grepl("Recall", val_col) && "Ref_GT_Count" %in% names(data)) {
+    data[[val_col]][!is.na(data$Ref_GT_Count) & data$Ref_GT_Count == 0] <- NA
   }
 
   # Join feasibility data if provided (cells mode only — feas_data has "Cells" column)
@@ -142,12 +152,39 @@ plot_metric_heatmap <- function(data, val_col, title_str,
   if (fix_scale) {
     p <- p + scale_fill_viridis_c(option = "magma", limits = c(0, 1),
                                    na.value = "grey50", name = legend_title,
-                                   guide = guide_colorbar(order = 1))
+                                   guide = guide_colorbar(order = 1), labels = pct_scale_labels)
   } else {
     p <- p + scale_fill_viridis_c(option = "magma", na.value = "grey50", name = legend_title,
                                    guide = guide_colorbar(order = 1))
   }
   
+  # Design points that were evaluated but whose metric is undefined (0/0:
+  # precision where the subsample called nothing, recall where the truth set is
+  # empty). Without their own fill these share the NA grey of the infeasible
+  # design space, so a single colour would carry two different meanings.
+  # Infeasible points never existed in the aggregated table (complete()
+  # introduces them), so Mean_Sub_Count is NA for them and present for every
+  # evaluated point: that is the discriminator.
+  if ("Mean_Sub_Count" %in% names(data)) {
+    undefined_tiles <- data[
+      is.na(data[[val_col]]) & !is.na(data$Mean_Sub_Count) &
+        !as.character(data$Facet_Display_Label) %in% empty_facets, , drop = FALSE]
+    if (nrow(undefined_tiles) > 0) {
+      undefined_label <- if (grepl("Recall", val_col)) {
+        "No genes in truth set"
+      } else {
+        "No genes called"
+      }
+      p <- p +
+        new_scale_fill() +
+        geom_tile(data = undefined_tiles, aes(fill = !!undefined_label),
+                  color = "white") +
+        scale_fill_manual(name = "Undefined",
+                          values = setNames("grey85", undefined_label),
+                          guide = guide_legend(order = 3))
+    }
+  }
+
   # Threshold and feasibility overlays only apply to proportion metrics
   if (is_proportion) {
     # Determine metric label for threshold legend (Recall or Precision)
@@ -169,10 +206,16 @@ plot_metric_heatmap <- function(data, val_col, title_str,
     any_threshold_met <- any(!is.na(data[[val_col]]) & data[[val_col]] >= 0.8)
 
     # Overlay tiles with colour mapped to threshold status for legend
+    # Only outline tiles that carry a defined value. Tiles with NA (infeasible
+    # design points, and points whose metric is undefined because nothing was
+    # called) would otherwise be drawn with the grey70 "< 80%" border, which
+    # labels them as below threshold when in fact they have no value at all.
+    threshold_tiles <- data[!is.na(data[[val_col]]), , drop = FALSE]
+
     p <- p +
       new_scale_color() +
-      geom_tile(data = data, aes(color = Threshold_Met), fill = NA, linewidth = 0.6,
-                width = 0.85, height = 0.85) +
+      geom_tile(data = threshold_tiles, aes(color = Threshold_Met), fill = NA,
+                linewidth = 0.6, width = 0.85, height = 0.85) +
       scale_color_manual(
         name = "Threshold",
         values = setNames(
@@ -184,7 +227,7 @@ plot_metric_heatmap <- function(data, val_col, title_str,
                    paste0("< 80% ", threshold_metric_label)),
         drop = FALSE,
         guide = if (any_threshold_met) {
-          guide_legend(order = 2, override.aes = list(fill = c(NA, "grey85"), color = c("#00FFFF", "grey70"), linewidth = 1.2))
+          guide_legend(order = 2, override.aes = list(fill = c(NA, NA), color = c("#00FFFF", "grey70"), linewidth = 1.2))
         } else {
           "none"
         }
@@ -486,7 +529,7 @@ for (cell_type in cell_types) {
         p_bin <- ggplot(df_plot, aes(x = Donors, y = !!sym(y_col), fill = !!sym(val_col))) +
           geom_tile(color = "white") +
           scale_fill_viridis_c(option = "magma", limits = c(0, 1),
-                               na.value = "grey50", name = m$desc) +
+                               na.value = "grey50", name = m$desc, labels = pct_scale_labels) +
           coord_cartesian(clip = "off") +  # Prevent edge clipping
           labs(
             title = paste0(m$desc, ": ", prettify_label(cell_type)),
@@ -681,18 +724,7 @@ for (cell_type in cell_types) {
                   PQ_Hi = mean(PQ_Hi, na.rm = TRUE), .groups = "drop")
       # Label using only the inner quartile boundaries (Q1's upper = q25, Q4's
       # lower = q75). Q1 uses "padj <= hi", Q4 uses "padj >= lo", Q2/Q3 the range.
-      pq_label_vec <- setNames(
-        mapply(function(nm, lo, hi) {
-          if (grepl("^Q1", nm)) {
-            sprintf("%s (padj \u2264 %.1e)", nm, hi)
-          } else if (grepl("^Q4", nm)) {
-            sprintf("%s (padj \u2265 %.1e)", nm, lo)
-          } else {
-            sprintf("%s (%.1e\u2013%.1e)", nm, lo, hi)
-          }
-        }, pq_bounds_tbl$PVal_Quartile, pq_bounds_tbl$PQ_Lo, pq_bounds_tbl$PQ_Hi),
-        pq_bounds_tbl$PVal_Quartile
-      )
+      pq_label_vec <- padj_quartile_labels(pq_bounds_tbl$PVal_Quartile, pq_bounds_tbl$PQ_Lo, pq_bounds_tbl$PQ_Hi)
       df_pval_q_summary$PVal_Quartile <- pq_label_vec[df_pval_q_summary$PVal_Quartile]
     }
 
@@ -757,7 +789,7 @@ for (cell_type in cell_types) {
       legend.margin = margin(0, 0, 0, 0),
       legend.box.margin = margin(0, 0, 0, 0)
     ) +
-    scale_fill_viridis_c(option = "magma", limits = c(0, 1), na.value = "grey50") +
+    scale_fill_viridis_c(option = "magma", limits = c(0, 1), na.value = "grey50", labels = pct_scale_labels) +
     geom_text(aes(label = ifelse(is.na(Mean_Detection), "", round(Mean_Detection * 100)),
                   color = ifelse(is.na(Mean_Detection) | Mean_Detection > 0.45, "black", "white")),
               size = 3.0, show.legend = FALSE) +
@@ -795,18 +827,7 @@ for (cell_type in cell_types) {
         group_by(PVal_Quartile) %>%
         summarise(PQ_Lo = mean(PQ_Lo, na.rm = TRUE),
                   PQ_Hi = mean(PQ_Hi, na.rm = TRUE), .groups = "drop")
-      agg_label_vec <- setNames(
-        mapply(function(nm, lo, hi) {
-          if (grepl("^Q1", nm)) {
-            sprintf("%s (padj \u2264 %.1e)", nm, hi)
-          } else if (grepl("^Q4", nm)) {
-            sprintf("%s (padj \u2265 %.1e)", nm, lo)
-          } else {
-            sprintf("%s (%.1e\u2013%.1e)", nm, lo, hi)
-          }
-        }, agg_bounds_tbl$PVal_Quartile, agg_bounds_tbl$PQ_Lo, agg_bounds_tbl$PQ_Hi),
-        agg_bounds_tbl$PVal_Quartile
-      )
+      agg_label_vec <- padj_quartile_labels(agg_bounds_tbl$PVal_Quartile, agg_bounds_tbl$PQ_Lo, agg_bounds_tbl$PQ_Hi)
       df_pval_q_agg$PVal_Quartile <- agg_label_vec[df_pval_q_agg$PVal_Quartile]
     }
 

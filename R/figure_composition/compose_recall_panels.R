@@ -153,7 +153,7 @@ build_recall_grid <- function(df, facet_col, facet_levs, title_str) {
     geom_tile(aes(fill = Mean_Recall), color = "white") +
     facet_wrap(~.facet, ncol = 2) +
     scale_fill_viridis_c(option = "magma", limits = c(0, 1), na.value = "grey50",
-                         name = "Mean Recall", guide = guide_colorbar(order = 1)) +
+                         name = "Mean Recall", guide = guide_colorbar(order = 1), labels = pct_scale_labels) +
     labs(title = title_str, x = "Donors", y = Y_LABEL) +
     theme_publication(base_size = 14) +
     theme(
@@ -177,16 +177,24 @@ build_recall_grid <- function(df, facet_col, facet_levs, title_str) {
     ))
   any_met <- any(!is.na(df$Mean_Recall) & df$Mean_Recall >= 0.8)
 
+  # Only outline tiles that carry a defined value. Tiles with NA (infeasible
+  # design points) would otherwise be drawn with the grey70 "< 80%" border,
+  # which labels them as below threshold when they have no value at all.
+  threshold_tiles <- df[!is.na(df$Mean_Recall), , drop = FALSE]
+
   p <- p +
     new_scale_color() +
-    geom_tile(data = df, aes(color = Threshold_Met), fill = NA, linewidth = 0.6,
+    geom_tile(data = threshold_tiles, aes(color = Threshold_Met), fill = NA, linewidth = 0.6,
               width = 0.85, height = 0.85) +
     scale_color_manual(
       name = "Threshold",
       values = setNames(c("#00FFFF", "grey70"), c("\u2265 80% Recall", "< 80% Recall")),
       limits = c("\u2265 80% Recall", "< 80% Recall"), drop = FALSE,
       guide = if (any_met) {
-        guide_legend(order = 2, override.aes = list(fill = c(NA, "grey85"),
+        # Keys are drawn as outlines on a clear background: this legend
+        # describes border colours, not fills, and a grey85 fill here collides
+        # with the grey85 "undefined" tiles used elsewhere in the pipeline.
+        guide_legend(order = 2, override.aes = list(fill = c(NA, NA),
                      color = c("#00FFFF", "grey70"), linewidth = 1.2))
       } else "none"
     )
@@ -238,14 +246,7 @@ build_panel_a <- function() {
       group_by(PVal_Quartile) %>%
       summarise(PQ_Lo = mean(PQ_Lo, na.rm = TRUE),
                 PQ_Hi = mean(PQ_Hi, na.rm = TRUE), .groups = "drop")
-    lab <- setNames(
-      mapply(function(nm, lo, hi) {
-        if (grepl("^Q1", nm))      sprintf("%s (padj \u2264 %.1e)", nm, hi)
-        else if (grepl("^Q4", nm)) sprintf("%s (padj \u2265 %.1e)", nm, lo)
-        else                       sprintf("%s (%.1e\u2013%.1e)", nm, lo, hi)
-      }, bounds$PVal_Quartile, bounds$PQ_Lo, bounds$PQ_Hi),
-      bounds$PVal_Quartile
-    )
+    lab <- padj_quartile_labels(bounds$PVal_Quartile, bounds$PQ_Lo, bounds$PQ_Hi)
     df_agg$PVal_Quartile <- lab[df_agg$PVal_Quartile]
   }
 

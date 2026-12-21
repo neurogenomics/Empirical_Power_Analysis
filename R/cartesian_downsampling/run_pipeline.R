@@ -250,7 +250,9 @@ cat("  PIPELINE COMPLETION REPORT\n")
 cat("================================================================================\n")
 cat("\n")
 
-n_success <- sum(sapply(step_status, function(x) x == "SUCCESS"))
+step_status <- step_status[!vapply(step_status, is.null, logical(1))]
+n_success <- sum(vapply(step_status, function(x) identical(x, "SUCCESS"),
+                        logical(1)))
 n_failed <- length(step_status) - n_success
 
 cat("  Summary:\n")
@@ -261,11 +263,18 @@ cat("    - Total time:   ", sprintf("%.1f minutes", as.numeric(total_duration)),
 cat("\n")
 
 cat("  Step Details:\n")
+# Only report steps that actually ran. A step id with no match in `steps`, or a
+# step that returned before recording a status, leaves no `step_status` entry;
+# indexing `steps[[integer(0)]]` or comparing a NULL status against "SUCCESS"
+# aborts the whole summary after the real work has already completed.
 for (step_id in steps_to_run) {
   step_idx <- which(sapply(steps, `[[`, "id") == step_id)
+  if (length(step_idx) == 0) next
   step <- steps[[step_idx]]
   status <- step_status[[step$id_str]]
+  if (is.null(status)) next
   duration <- step_times[[step$id_str]]
+  if (is.null(duration)) duration <- NA_real_
   
   status_icon <- if (status == "SUCCESS") "[OK]" else "[FAIL]"
   
