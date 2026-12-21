@@ -157,7 +157,7 @@ the grid itself takes about a day. The AD vs control stages run alongside.
 - Peak node-local scratch is ~330 GB, in the stages that unpack the whole grid
   (`crossscore`, `pcf_aggregate`).
 
-## What differs from the figures in the preprint
+## What differs from the figures in bioRxiv v1
 
 These differences are intentional, decided on 2026-10-01 and 2026-10-06, and
 listed so that nobody mistakes them for reproduction failures:

@@ -74,8 +74,8 @@ where that analysis goes in the manuscript is not yet decided.
   CSVs (`_paper_values.R`), so the knitted text reflects the rerun directly.
 - Every random step (splits, donor and cell subsampling, model folds) is
   seeded deterministically from the run, grid point and iteration.
-- Intentional differences from the figures in the preprint are listed in
-  [`pipeline/README.md`](../pipeline/README.md#what-differs-from-the-figures-in-the-preprint).
+- Intentional differences from the figures in bioRxiv v1 are listed in
+  [`pipeline/README.md`](../pipeline/README.md#what-differs-from-the-figures-in-biorxiv-v1).
 
 ## Notes
 
